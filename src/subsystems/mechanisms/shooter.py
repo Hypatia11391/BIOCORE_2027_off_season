@@ -60,8 +60,8 @@ class Shooter(Subsystem):
     def get_right_rpm(self) -> float:
         return self.right_encoder.getVelocity()
     
-    def is_at_target_rpm(self, target_rpm=shooter_consts.SHOOTER_DEFAULT_RPM_TOLERANCE) -> bool:
-        return abs(self.get_left_rpm() - self.target_rpm_left) <= target_rpm and abs(self.get_right_rpm() - self.target_rpm_right) <= target_rpm
+    def is_at_target_rpm(self, tolerance=shooter_consts.SHOOTER_DEFAULT_RPM_TOLERANCE) -> bool:
+        return abs(self.get_left_rpm() - self.target_rpm_left) <= tolerance and abs(self.get_right_rpm() - self.target_rpm_right) <= tolerance
     
     def stop(self) -> None:
         self.target_rpm_left = 0.0
