@@ -92,7 +92,7 @@ class DriveTrainMecanum(Subsystem):
         
         if wpilib.RobotBase.isSimulation():
             self._init_simulation()
-
+        
         kP = 0.01
         kI = 0.005
         kD = 0.05
@@ -101,15 +101,19 @@ class DriveTrainMecanum(Subsystem):
         self.fr_pid = PIDController(kP, kI, kD)
         self.rl_pid = PIDController(kP, kI, kD)
         self.rr_pid = PIDController(kP, kI, kD)
-
+        
         kS = 0.58
         kV = 1.63
         kA = 0.1
-
+        
         self.fl_feed_forward = SimpleMotorFeedforwardMeters(kS, kV, kA)
         self.fr_feed_forward = SimpleMotorFeedforwardMeters(kS, kV, kA)
         self.rl_feed_forward = SimpleMotorFeedforwardMeters(kS, kV, kA)
         self.rr_feed_forward = SimpleMotorFeedforwardMeters(kS, kV, kA)
+        
+        self.wheel_positions = MecanumDriveWheelPositions()
+        
+        self.applied_outputs = [0.0, 0.0, 0.0, 0.0]
     
     def _init_simulation(self):
         self.battery_voltage = wpilib.RobotController.getBatteryVoltage()
@@ -164,23 +168,23 @@ class DriveTrainMecanum(Subsystem):
         fr_pid_volts = self.fr_pid.calculate(self.right_front_encoder.getVelocity(), wheel_speeds.frontRight)
         rl_pid_volts = self.rl_pid.calculate(self.left_rear_encoder.getVelocity(), wheel_speeds.rearLeft)
         rr_pid_volts = self.rr_pid.calculate(self.right_rear_encoder.getVelocity(), wheel_speeds.rearRight)
-
+        
         current_speeds = self.get_wheel_speeds()
         
         fl_feed_forward_volts = self.fl_feed_forward.calculate(
-            current_speeds.frontLeft, 
+            current_speeds.frontLeft,
             wheel_speeds.frontLeft,
         )
         fr_feed_forward_volts = self.fr_feed_forward.calculate(
-            current_speeds.frontRight, 
+            current_speeds.frontRight,
             wheel_speeds.frontRight,
         )
         rl_feed_forward_volts = self.rl_feed_forward.calculate(
-            current_speeds.rearLeft, 
+            current_speeds.rearLeft,
             wheel_speeds.rearLeft,
         )
         rr_feed_forward_volts = self.rr_feed_forward.calculate(
-            current_speeds.rearRight, 
+            current_speeds.rearRight,
             wheel_speeds.rearRight,
         )
         
@@ -188,6 +192,12 @@ class DriveTrainMecanum(Subsystem):
         self.right_front_drive.setVoltage(fr_feed_forward_volts + fr_pid_volts)
         self.left_rear_drive.setVoltage(rl_feed_forward_volts + rl_pid_volts)
         self.right_rear_drive.setVoltage(rr_feed_forward_volts + rr_pid_volts)
+    
+    def autonomous_enable(self) -> None:
+        self.robot_drive.setSafetyEnabled(False)
+    
+    def autonomous_disable(self) -> None:
+        self.robot_drive.setSafetyEnabled(True)
     
     @override
     def periodic(self) -> None:
@@ -202,19 +212,16 @@ class DriveTrainMecanum(Subsystem):
             )
             self.field.setRobotPose(self.pose_estimator.getEstimatedPosition().toPose2d())
         
-        if DriverStation.isAutonomous():
-            self.robot_drive.setSafetyEnabled(False)
-        else:
-            self.robot_drive.setSafetyEnabled(True)
+        self.applied_outputs = [
+            self.left_front_drive.getAppliedOutput(),
+            self.right_front_drive.getAppliedOutput(),
+            self.left_rear_drive.getAppliedOutput(),
+            self.right_rear_drive.getAppliedOutput(),
+        ]
         
         NetworkServer.getInstance().set_float_list(
             "drive-applied-output",
-            [
-                self.left_front_drive.getAppliedOutput(),
-                self.right_front_drive.getAppliedOutput(),
-                self.left_rear_drive.getAppliedOutput(),
-                self.right_rear_drive.getAppliedOutput(),
-            ],
+            self.applied_outputs,
         )
     
     @override
@@ -258,14 +265,12 @@ class DriveTrainMecanum(Subsystem):
         self.navx_sim_yaw.set(self.navx_sim_yaw.get() - self.get_relative_speeds().omega * tm_diff * (180 / pi))
     
     def get_wheel_positions(self) -> MecanumDriveWheelPositions:
-        positions = MecanumDriveWheelPositions()
+        self.wheel_positions.frontLeft = self.left_front_encoder.getPosition()
+        self.wheel_positions.frontRight = self.right_front_encoder.getPosition()
+        self.wheel_positions.rearLeft = self.left_rear_encoder.getPosition()
+        self.wheel_positions.rearRight = self.right_rear_encoder.getPosition()
         
-        positions.frontLeft = self.left_front_encoder.getPosition()
-        positions.frontRight = self.right_front_encoder.getPosition()
-        positions.rearLeft = self.left_rear_encoder.getPosition()
-        positions.rearRight = self.right_rear_encoder.getPosition()
-        
-        return positions
+        return self.wheel_positions
     
     def zero_encoder_positions(self) -> None:
         self.left_front_encoder.setPosition(0)

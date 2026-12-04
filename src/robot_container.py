@@ -137,3 +137,9 @@ class RobotContainer:
         NetworkServer.getInstance().set_field("field", self.field)
         
         self.drive_handler.periodic()
+    
+    def autonomus_enable(self) -> None:
+        self.drive_handler.drive.autonomous_enable()
+    
+    def autonomus_disable(self) -> None:
+        self.drive_handler.drive.autonomous_disable()

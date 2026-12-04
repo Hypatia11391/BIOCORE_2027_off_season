@@ -85,7 +85,7 @@ class Shooter(Subsystem):
         
         motor.configureAsync(
             config,
-            ResetMode.kNoResetSafeParameters,
+            ResetMode.kResetSafeParameters,
             PersistMode.kPersistParameters,
         )
     
